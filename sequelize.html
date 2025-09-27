@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Sequelize — Référence avancée pour implémentation des modèles (RH SaaS)</title>
+  <style>
+    body { font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif; color:#0b2540; background:#fbfcff; margin:0; padding:36px; max-width:1200px; margin-left:auto; margin-right:auto; }
+    header { margin-bottom:18px; }
+    h1 { font-size:28px; color:#0b3b66; margin-bottom:6px; }
+    h2 { font-size:20px; color:#0b3b66; margin-top:26px; }
+    h3 { font-size:16px; color:#0b3b66; margin-top:18px; }
+    p { margin:8px 0; line-height:1.5; }
+    table { width:100%; border-collapse:collapse; margin-top:10px; background:#fff; box-shadow:0 1px 0 rgba(0,0,0,0.04); }
+    th, td { padding:10px 12px; border:1px solid #e6edf3; text-align:left; vertical-align:top; }
+    th { background:#eef6ff; color:#0b3b66; }
+    pre { background:#0f1724; color:#e6eef6; padding:12px; overflow:auto; border-radius:6px; font-size:13px; }
+    code { background:#f3f6fb; padding:2px 6px; border-radius:4px; font-family: Menlo, Monaco, Consolas, "Courier New", monospace; }
+    .note { background:#fffdf4; border-left:4px solid #ffd54f; padding:10px 12px; margin:12px 0; }
+    .tip { background:#f0fdf4; border-left:4px solid #6ee7b7; padding:10px 12px; margin:12px 0; }
+    ul { margin:8px 0 8px 20px; }
+    ol { margin:8px 0 8px 20px; }
+    .footer { margin-top:28px; color:#556b7a; font-size:13px; }
+    .section-compact { margin-top:6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Sequelize — Référence avancée pour implémentation des modèles (RH SaaS)</h1>
+    <p>Document détaillé listant les types, contraintes, options avancées, hooks (actions personnalisées), transactions, scopes, getters/setters, virtuals, relations (simples & avancées), index, migrations et exemples de modèles adaptés à ton application RH multi-tenant.</p>
+  </header>
+
+  <h2>1) Types de données (complet)</h2>
+  <table>
+    <thead><tr><th>Sequelize</th><th>SQL équivalent</th><th>Usage / rôle</th></tr></thead>
+    <tbody>
+      <tr><td><code>DataTypes.STRING</code></td><td>VARCHAR(length)</td><td>Texte court (nom, code, email). Spécifier length si besoin.</td></tr>
+      <tr><td><code>DataTypes.TEXT</code></td><td>TEXT</td><td>Texte long (description, notes).</td></tr>
+      <tr><td><code>DataTypes.INTEGER</code></td><td>INTEGER</td><td>Clés primaires, compteurs, FK (si int).</td></tr>
+      <tr><td><code>DataTypes.BIGINT</code></td><td>BIGINT</td><td>IDs larges, compteurs très grands.</td></tr>
+      <tr><td><code>DataTypes.BOOLEAN</code></td><td>BOOLEAN</td><td>Flags (active, read/unread).</td></tr>
+      <tr><td><code>DataTypes.DATE</code></td><td>TIMESTAMP</td><td>Dates et heures (createdAt, hire_date).</td></tr>
+      <tr><td><code>DataTypes.TIME</code></td><td>TIME</td><td>Heure uniquement (ex. shift start).</td></tr>
+      <tr><td><code>DataTypes.FLOAT</code></td><td>FLOAT</td><td>Valeurs flottantes (mesures).</td></tr>
+      <tr><td><code>DataTypes.DECIMAL(precision, scale)</code></td><td>DECIMAL(p,s)</td><td>Montants monétaires (ex: DECIMAL(10,2)).</td></tr>
+      <tr><td><code>DataTypes.ENUM</code></td><td>ENUM</td><td>Valeurs prédéfinies (status, role)</td></tr>
+      <tr><td><code>DataTypes.UUID</code></td><td>UUID</td><td>Identifiant universel (sécurisé, non séquentiel).</td></tr>
+      <tr><td><code>DataTypes.JSON / JSONB</code></td><td>JSON / JSONB (Postgres)</td><td>Données semi-structurées (metadata, settings).</td></tr>
+      <tr><td><code>DataTypes.ARRAY(DataTypes.STRING)</code></td><td>ARRAY</td><td>Tableau de valeurs (Postgres)</td></tr>
+      <tr><td><code>DataTypes.GEOMETRY</code></td><td>GEOMETRY</td><td>Points géographiques</td></tr>
+      <tr><td><code>DataTypes.VIRTUAL</code></td><td>- (non stocké)</td><td>Champ calculé accessible via getters/setters</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2) Options et contraintes de colonnes (détaillées)</h2>
+  <table>
+    <thead><tr><th>Option</th><th>Description & rôle</th></tr></thead>
+    <tbody>
+      <tr><td><code>allowNull: false</code></td><td>Fait un NOT NULL — utile pour garantir présence d’une valeur (ex. email).</td></tr>
+      <tr><td><code>unique: true</code></td><td>Contrainte d'unicité (index unique) pour email, code.</td></tr>
+      <tr><td><code>defaultValue</code></td><td>Valeur par défaut si non fournie (ex. active: true).</td></tr>
+      <tr><td><code>primaryKey: true</code></td><td>Déclare la colonne comme clé primaire.</td></tr>
+      <tr><td><code>autoIncrement: true</code></td><td>Auto-incrémente la clé primaire (INTEGER).</td></tr>
+      <tr><td><code>references: { model, key }</code></td><td>Crée une FK pointant vers <code>model(key)</code>. Utiliser <code>onDelete</code> et <code>onUpdate</code>.</td></tr>
+      <tr><td><code>onDelete / onUpdate</code></td><td>Comportement de la FK (CASCADE, SET NULL, RESTRICT).</td></tr>
+      <tr><td><code>validate</code></td><td>Validations Sequelize (isEmail, isDate, len) ou fonctions custom.</td></tr>
+      <tr><td><code>comment</code></td><td>Commentaire pour la colonne (utile pour doc DB).</td></tr>
+      <tr><td><code>field</code></td><td>Nom réel en base (si tu utilises camelCase dans le modèle mais snake_case en base).</td></tr>
+      <tr><td><code>get / set</code></td><td>Getter/setter custom pour transformation lors de lecture/écriture.</td></tr>
+      <tr><td><code>collate</code></td><td>Collation (ex: pour tri accentué)</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <strong>Conseil :</strong> définir <code>field</code> + <code>underscored: true</code> globalement si tu veux conserver camelCase côté JS et snake_case côté DB.
+  </div>
+
+  <h2>3) Options avancées de modèles</h2>
+  <table>
+    <thead><tr><th>Option</th><th>Rôle</th></tr></thead>
+    <tbody>
+      <tr><td><code>timestamps</code></td><td>Créer automatiquement <code>createdAt</code> et <code>updatedAt</code>.</td></tr>
+      <tr><td><code>paranoid</code></td><td>Ajoute <code>deletedAt</code> pour soft-delete (ne supprime pas physiquement).</td></tr>
+      <tr><td><code>underscored</code></td><td>Utilise <code>snake_case</code> pour colonnes auto (created_at).</td></tr>
+      <tr><td><code>freezeTableName</code></td><td>Empêche Sequelize de pluraliser le nom de table.</td></tr>
+      <tr><td><code>tableName</code></td><td>Nom explicite de la table</td></tr>
+      <tr><td><code>schema</code></td><td>Spécifier schema pour Postgres (ex: schema multi-tenant)</td></tr>
+      <tr><td><code>indexes</code></td><td>Déclaration d'index (unique, fields, using, where)</td></tr>
+      <tr><td><code>defaultScope / scopes</code></td><td>Filtres réutilisables pour requêtes (ex: active only)</td></tr>
+      <tr><td><code>validate (model-level)</code></td><td>Validations globales sur l'objet avant save.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>4) Hooks / lifecycle events (liste complète)</h2>
+  <p>Hooks disponibles (non exhaustif) :</p>
+  <table>
+    <thead><tr><th>Hook</th><th>Quand</th><th>Utilisation commune</th></tr></thead>
+    <tbody>
+      <tr><td><code>beforeValidate</code></td><td>Avant validation</td><td>Normalisation de données</td></tr>
+      <tr><td><code>afterValidate</code></td><td>Après validation</td><td>Transformations</td></tr>
+      <tr><td><code>beforeCreate</code></td><td>Avant create</td><td>Hash mot de passe, remplir created_by</td></tr>
+      <tr><td><code>afterCreate</code></td><td>Après create</td><td>Envoyer notification</td></tr>
+      <tr><td><code>beforeBulkCreate</code></td><td>Avant bulkCreate</td><td>Hasher plusieurs passwords</td></tr>
+      <tr><td><code>beforeUpdate</code></td><td>Avant update</td><td>Vérifier champs sensibles</td></tr>
+      <tr><td><code>afterUpdate</code></td><td>Après update</td><td>Créer audit log</td></tr>
+      <tr><td><code>beforeDestroy</code></td><td>Avant destroy</td><td>Vérifier permissions, transférer données</td></tr>
+      <tr><td><code>afterDestroy</code></td><td>Après destroy</td><td>Nettoyage</td></tr>
+      <tr><td><code>beforeRestore / afterRestore</code></td><td>Soft-delete restore</td><td>Restaurer ressources liées</td></tr>
+      <tr><td><code>beforeFind / afterFind</code></td><td>Avant / après find</td><td>Ajouter includes par défaut</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Exemple : hashing & audit</h3>
+  <pre>// Hook user - beforeCreate & beforeUpdate
+User.beforeCreate(async (user) => {
+  if (user.password) user.password = await bcrypt.hash(user.password, 10);
+  // set created_by if present in options
+  if (user._createdBy) user.created_by = user._createdBy;
+});
+
+User.beforeUpdate(async (user) => {
+  if (user.changed('password')) {
+    user.password = await bcrypt.hash(user.password, 10);
+  }
+});
+
+// After update - audit
+User.afterUpdate(async (user, options) => {
+  await AuditLog.create({ user_id: options.userId || null, action:'UPDATE', table_name:'users', record_id:user.id });
+});</pre>
+
+  <h2>5) Relations (patterns & options avancées)</h2>
+  <p>Rappels & options : <code>foreignKey</code>, <code>as</code> (alias), <code>onDelete</code>, <code>onUpdate</code>, <code>through</code> (pivot)</p>
+
+  <h3>One-to-Many (Company → Users)</h3>
+  <pre>Company.hasMany(User, { foreignKey: 'company_id', as: 'users', onDelete: 'CASCADE' });
+User.belongsTo(Company, { foreignKey: 'company_id', as: 'company' });</pre>
+
+  <h3>One-to-One (User → Profile)</h3>
+  <pre>User.hasOne(Profile, { foreignKey:'user_id', as:'profile' });
+Profile.belongsTo(User, { foreignKey:'user_id', as:'user' });</pre>
+
+  <h3>Many-to-Many (User ↔ Role)</h3>
+  <pre>User.belongsToMany(Role, { through: 'user_roles', as: 'roles' });
+Role.belongsToMany(User, { through: 'user_roles', as: 'users' });</pre>
+
+  <h3>Self-association (Manager → Employee)</h3>
+  <pre>Employee.belongsTo(Employee, { as: 'manager', foreignKey: 'manager_id' });
+Employee.hasMany(Employee, { as: 'subordinates', foreignKey: 'manager_id' });</pre>
+
+  <h3>Polymorphic-like (approche manuelle)</h3>
+  <p>Pour commentaires attachés à plusieurs tables (Employee, Contract) : utiliser <code>commentable_id</code> + <code>commentable_type</code> et gérer l’ORM dans le code.</p>
+
+  <h2>6) Transactions</h2>
+  <p>Utiliser les transactions pour garantir cohérence multi-table (ex: création de company + default roles + admin user).</p>
+  <pre>const t = await sequelize.transaction();
+try {
+  const company = await Company.create(data, { transaction: t });
+  await Role.bulkCreate(defaultRoles.map(r => ({...r, company_id: company.id})), { transaction: t });
+  await t.commit();
+} catch (err) {
+  await t.rollback();
+  throw err;
+}</pre>
+
+  <div class="tip">Toujours propager l'option <code>{ transaction: t }</code> aux appels Sequelize dans la transaction.</div>
+
+  <h2>7) Scopes & defaultScope</h2>
+  <p>Scopes permettent d’appliquer des filtres réutilisables (ex: only active companies).</p>
+  <pre>const Company = sequelize.define('Company', { ... }, {
+  defaultScope: { where: { active: true } },
+  scopes: {
+    withInactive: { where: {} },
+    withOwner: { include: [{ model: User, as:'owner' }] }
+  }
+});
+
+// utilisation:
+Company.scope('withOwner').findAll();
+Company.unscoped().findAll();</pre>
+
+  <h2>8) Getters & Setters, Virtuals</h2>
+  <p>Permet d’exposer des champs calculés ou transformer les données :</p>
+  <pre>const Employee = sequelize.define('Employee', {
+  first_name: DataTypes.STRING,
+  last_name: DataTypes.STRING,
+  fullName: {
+    type: DataTypes.VIRTUAL,
+    get() { return `${this.first_name} ${this.last_name}`; },
+    set(value) { throw new Error('Do not try to set the `fullName` value!'); }
+  }
+});</pre>
+
+  <h2>9) Index & performance</h2>
+  <p>Définir index sur colonnes fréquemment filtrées ou jointes :</p>
+  <pre>indexes: [
+  { unique: true, fields: ['email'] },
+  { fields: ['company_id', 'created_at'] },
+  { using: 'GIN', fields: ['tags'] } // pour JSON/ARRAY sur Postgres
+]</pre>
+
+  <h2>10) Migrations & bonnes pratiques</h2>
+  <ol>
+    <li>Utiliser <code>sequelize-cli</code> pour créer et versionner les migrations.</li>
+    <li>Éviter <code>sync({ force: true })</code> en production.</li>
+    <li>Écrire des migrations réversibles (<code>up</code> & <code>down</code>).</li>
+    <li>Tester les migrations sur une copie de la base avant déploiement.</li>
+  </ol>
+
+  <h2>11) Exemples concrets de modèles (prêts à l'emploi)</h2>
+
+  <h3>User</h3>
+  <pre>// models/User.js
+const { DataTypes } = require('sequelize');
+const bcrypt = require('bcrypt');
+const sequelize = require('../config/database');
+
+const User = sequelize.define('User', {
+  id: { type: DataTypes.INTEGER, primaryKey:true, autoIncrement:true },
+  username: { type: DataTypes.STRING, allowNull:false, unique:true },
+  email: { type: DataTypes.STRING, allowNull:false, unique:true, validate:{ isEmail:true } },
+  password: { type: DataTypes.STRING, allowNull:false },
+  company_id: { type: DataTypes.INTEGER, allowNull:true },
+  active: { type: DataTypes.BOOLEAN, defaultValue:true },
+  created_by: { type: DataTypes.INTEGER, allowNull:true }
+}, {
+  tableName:'users',
+  timestamps:true,
+  underscored:true,
+  hooks: {
+    beforeCreate: async (user) => {
+      if (user.password) user.password = await bcrypt.hash(user.password, 10);
+      if (user.email) user.email = user.email.toLowerCase();
+    },
+    beforeUpdate: async (user) => {
+      if (user.changed('password')) user.password = await bcrypt.hash(user.password, 10);
+    }
+  },
+  indexes: [{ unique:true, fields:['email'] }]
+});
+
+module.exports = User;</pre>
+
+  <h3>Company (owner, created_by, active, timestamps)</h3>
+  <pre>// models/Company.js
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/database');
+
+const Company = sequelize.define('Company', {
+  id: { type: DataTypes.INTEGER, primaryKey:true, autoIncrement:true },
+  name: { type: DataTypes.STRING, allowNull:false },
+  code: { type: DataTypes.STRING, allowNull:false, unique:true },
+  owner_id: { type: DataTypes.INTEGER, allowNull:true, comment:'User id owner' },
+  created_by: { type: DataTypes.INTEGER, allowNull:false },
+  active: { type: DataTypes.BOOLEAN, defaultValue:true }
+}, {
+  tableName:'companies',
+  timestamps:true,
+  underscored:true,
+  defaultScope: { where: { active:true } },
+  scopes: { withInactive: { where: {} } }
+});
+
+module.exports = Company;</pre>
+
+  <h3>Employee</h3>
+  <pre>// models/Employee.js
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/database');
+
+const Employee = sequelize.define('Employee', {
+  id: { type: DataTypes.INTEGER, primaryKey:true, autoIncrement:true },
+  first_name: { type: DataTypes.STRING, allowNull:false },
+  last_name: { type: DataTypes.STRING, allowNull:false },
+  email: { type: DataTypes.STRING, allowNull:true },
+  phone: { type: DataTypes.STRING },
+  national_id: { type: DataTypes.STRING },
+  hire_date: { type: DataTypes.DATE },
+  service_id: { type: DataTypes.INTEGER },
+  position_id: { type: DataTypes.INTEGER },
+  company_id: { type: DataTypes.INTEGER, allowNull:false },
+  active: { type: DataTypes.BOOLEAN, defaultValue:true },
+  created_by: { type: DataTypes.INTEGER }
+}, {
+  tableName:'employees',
+  timestamps:true,
+  underscored:true,
+  getterMethods: {
+    fullName() { return `${this.first_name} ${this.last_name}`; }
+  }
+});
+
+module.exports = Employee;</pre>
+
+  <h3>Contract</h3>
+  <pre>// models/Contract.js
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/database');
+
+const Contract = sequelize.define('Contract', {
+  id: { type: DataTypes.INTEGER, primaryKey:true, autoIncrement:true },
+  employee_id: { type: DataTypes.INTEGER, allowNull:false },
+  start_date: { type: DataTypes.DATE, allowNull:false },
+  end_date: { type: DataTypes.DATE },
+  type: { type: DataTypes.STRING, allowNull:false },
+  salary: { type: DataTypes.DECIMAL(10,2), allowNull:false },
+  company_id: { type: DataTypes.INTEGER, allowNull:false },
+  created_by: { type: DataTypes.INTEGER }
+}, {
+  tableName:'contracts',
+  timestamps:true,
+  underscored:true
+});
+
+module.exports = Contract;</pre>
+
+  <h3>Remuneration</h3>
+  <pre>// models/Remuneration.js
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/database');
+
+const Remuneration = sequelize.define('Remuneration', {
+  id: { type: DataTypes.INTEGER, primaryKey:true, autoIncrement:true },
+  contract_id: { type: DataTypes.INTEGER, allowNull:false },
+  base_salary: { type: DataTypes.DECIMAL(10,2), allowNull:false },
+  bonus: { type: DataTypes.DECIMAL(10,2), defaultValue:0 },
+  deductions: { type: DataTypes.DECIMAL(10,2), defaultValue:0 },
+  total_brut: { type: DataTypes.DECIMAL(10,2) },
+  company_id: { type: DataTypes.INTEGER, allowNull:false },
+  created_by: { type: DataTypes.INTEGER }
+}, {
+  tableName:'remunerations',
+  timestamps:true,
+  underscored:true,
+  hooks: {
+    beforeSave: (rem) => {
+      rem.total_brut = (parseFloat(rem.base_salary||0) + parseFloat(rem.bonus||0) - parseFloat(rem.deductions||0)).toFixed(2);
+    }
+  }
+});
+
+module.exports = Remuneration;</pre>
+
+  <h3>LeaveType & Leave</h3>
+  <pre>// models/LeaveType.js
+const LeaveType = sequelize.define('LeaveType', {
+  id:{ type:DataTypes.INTEGER, primaryKey:true, autoIncrement:true },
+  name:{ type:DataTypes.STRING, allowNull:false },
+  max_days:{ type:DataTypes.INTEGER, allowNull:false },
+  company_id:{ type:DataTypes.INTEGER, allowNull:false },
+  created_by:{ type:DataTypes.INTEGER }
+}, { tableName:'leave_types', timestamps:true, underscored:true });
+
+module.exports = LeaveType;
+
+// models/Leave.js
+const Leave = sequelize.define('Leave', {
+  id:{ type:DataTypes.INTEGER, primaryKey:true, autoIncrement:true },
+  employee_id:{ type:DataTypes.INTEGER, allowNull:false },
+  leave_type_id:{ type:DataTypes.INTEGER, allowNull:false },
+  start_date:{ type:DataTypes.DATE, allowNull:false },
+  end_date:{ type:DataTypes.DATE, allowNull:false },
+  status:{ type:DataTypes.ENUM('pending','approved','rejected'), defaultValue:'pending' },
+  approved_by:{ type:DataTypes.INTEGER },
+  company_id:{ type:DataTypes.INTEGER, allowNull:false },
+  created_by:{ type:DataTypes.INTEGER }
+}, { tableName:'leaves', timestamps:true, underscored:true });
+
+module.exports = Leave;</pre>
+
+  <h3>Attendance</h3>
+  <pre>// models/Attendance.js
+const Attendance = sequelize.define('Attendance', {
+  id:{ type:DataTypes.INTEGER, primaryKey:true, autoIncrement:true },
+  employee_id:{ type:DataTypes.INTEGER, allowNull:false },
+  check_in:{ type:DataTypes.DATE },
+  check_out:{ type:DataTypes.DATE },
+  status:{ type:DataTypes.ENUM('present','late','absent'), defaultValue:'present' },
+  hours_worked:{ type:DataTypes.FLOAT },
+  company_id:{ type:DataTypes.INTEGER, allowNull:false }
+}, { tableName:'attendances', timestamps:true, underscored:true });
+
+module.exports = Attendance;</pre>
+
+  <h3>DisciplineCase & SanctionType</h3>
+  <pre>// models/SanctionType.js
+const SanctionType = sequelize.define('SanctionType', {
+  id:{ type:DataTypes.INTEGER, primaryKey:true, autoIncrement:true },
+  name:{ type:DataTypes.STRING, allowNull:false },
+  severity:{ type:DataTypes.STRING },
+  company_id:{ type:DataTypes.INTEGER, allowNull:false },
+  active:{ type:DataTypes.BOOLEAN, defaultValue:true }
+}, { tableName:'sanction_types', timestamps:true, underscored:true });
+
+module.exports = SanctionType;
+
+// models/DisciplineCase.js
+const DisciplineCase = sequelize.define('DisciplineCase', {
+  id:{ type:DataTypes.INTEGER, primaryKey:true, autoIncrement:true },
+  employee_id:{ type:DataTypes.INTEGER, allowNull:false },
+  description:{ type:DataTypes.TEXT },
+  date:{ type:DataTypes.DATE },
+  status:{ type:DataTypes.STRING },
+  company_id:{ type:DataTypes.INTEGER, allowNull:false },
+  created_by:{ type:DataTypes.INTEGER }
+}, { tableName:'discipline_cases', timestamps:true, underscored:true });
+
+module.exports = DisciplineCase;</pre>
+
+  <h3>Notification & AuditLog</h3>
+  <pre>// models/Notification.js
+const Notification = sequelize.define('Notification', {
+  id:{ type:DataTypes.INTEGER, primaryKey:true, autoIncrement:true },
+  user_id:{ type:DataTypes.INTEGER, allowNull:false },
+  message:{ type:DataTypes.TEXT },
+  read:{ type:DataTypes.BOOLEAN, defaultValue:false }
+}, { tableName:'notifications', timestamps:true, underscored:true });
+
+// models/AuditLog.js
+const AuditLog = sequelize.define('AuditLog', {
+  id:{ type:DataTypes.INTEGER, primaryKey:true, autoIncrement:true },
+  user_id:{ type:DataTypes.INTEGER },
+  action:{ type:DataTypes.STRING },
+  table_name:{ type:DataTypes.STRING },
+  record_id:{ type:DataTypes.INTEGER },
+  details:{ type:DataTypes.JSONB }
+}, { tableName:'audit_logs', timestamps:true, underscored:true });
+
+module.exports = { Notification, AuditLog };</pre>
+
+  <h2>12) models/index.js — centraliser imports & relations (exemple)</h2>
+  <pre>// models/index.js
+const sequelize = require('../config/database');
+const User = require('./User');
+const Company = require('./Company');
+const Employee = require('./Employee');
+// ... autres imports
+
+// Relations
+Company.hasMany(User, { foreignKey:'company_id', as:'users' });
+User.belongsTo(Company, { foreignKey:'company_id', as:'company' });
+
+Company.hasMany(Employee, { foreignKey:'company_id', as:'employees' });
+Employee.belongsTo(Company, { foreignKey:'company_id', as:'company' });
+
+Employee.belongsTo(Employee, { as:'manager', foreignKey:'manager_id' });
+Employee.hasMany(Employee, { as:'subordinates', foreignKey:'manager_id' });
+
+// Export
+module.exports = { sequelize, User, Company, Employee /* ... */ };</pre>
+
+  <h2>13) Checklist d'implémentation</h2>
+  <ol>
+    <li>Créer <code>config/database.js</code> (charger .env, instance Sequelize).</li>
+    <li>Créer fichiers modèles dans <code>models/</code> (un modèle par fichier).</li>
+    <li>Centraliser relations dans <code>models/index.js</code>.</li>
+    <li>Générer migrations avec <code>sequelize-cli</code> pour chaque modèle.</li>
+    <li>Écrire seeders pour données de référence (roles, leave types).</li>
+    <li>Tester avec transactions pour opérations multi-table.</li>
+    <li>Ajouter tests unitaires pour validations et hooks.</li>
+  </ol>
+
+  <div class="tip">
+    <strong>Astuce de structuration :</strong> dans chaque controller/service passe <code>options.userId</code> et <code>options.transaction</code> aux appels Sequelize pour permettre aux hooks d’accéder au user courant et maintenir la traçabilité.
+  </div>
+
+  <div class="footer">
+    <p>Si tu veux, je peux :</p>
+    <ul>
+      <li>Générer automatiquement tous les fichiers modèles `.js` prêts à coller dans ton projet (User, Company, Employee, Contract, ...).</li>
+      <li>Créer les migrations Sequelize CLI correspondantes.</li>
+      <li>Produire une version PDF / DOCX du même contenu.</li>
+    </ul>
+    <p>Que souhaites-tu que je fasse maintenant ?</p>
+  </div>
+</body>
+</html>
